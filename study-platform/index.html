@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CSM 255 Tutor · Open-Source Operating Systems</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="styles.css">
+<script>try { if (JSON.parse(localStorage.getItem("csm255-v1") || "{}").theme === "dark") document.documentElement.setAttribute("data-theme", "dark"); } catch (e) {}</script>
+</head>
+<body>
+<header class="top">
+  <button id="menuBtn" class="iconbtn" aria-label="Open menu">☰</button>
+  <a class="brand" href="#/">CSM 255 Tutor<small>Open-Source Operating Systems · end of semester</small></a>
+  <input id="search" type="search" placeholder="Search: chmod, /etc/fstab, sticky bit, cron…" aria-label="Search lessons and questions">
+  <button id="themeBtn" class="iconbtn" aria-label="Toggle dark mode">◐</button>
+</header>
+<div class="layout">
+  <nav class="side" id="side" aria-label="Topics and tools"></nav>
+  <main id="main"><p>Loading…</p></main>
+</div>
+<noscript><p style="padding:20px">This study platform needs JavaScript.</p></noscript>
+<script>
+var TOPICS = [];
+function TOPIC(t) { TOPICS.push(t); }
+function M(q, a, wrong, ex) { return { type: "mcq", q: q, a: a, wrong: wrong, ex: ex }; }
+function F(q, a, ex) { return { type: "fill", q: q, a: a, ex: ex }; }
+function C(q, a, ex) { return { type: "cmd", q: q, a: a, ex: ex }; }
+function D(term, def, keys) { return { type: "def", term: term, def: def, keys: keys }; }
+</script>
+<!-- topics in course order (see PLAN.md) -->
+<script src="data/t01-intro.js"></script>
+<script src="data/t02-arch.js"></script>
+<script src="data/t03-files.js"></script>
+<script src="data/t04-shell.js"></script>
+<script src="data/t05-users.js"></script>
+<script src="data/t06-perms.js"></script>
+<script src="data/t07-proc.js"></script>
+<script src="data/t08-storage.js"></script>
+<script src="data/t09-server.js"></script>
+<script src="data/t10-net.js"></script>
+<script src="data/t11-script.js"></script>
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
