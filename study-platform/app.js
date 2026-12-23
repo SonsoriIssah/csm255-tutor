@@ -49,8 +49,8 @@ function scopeTopics(scope) {
 }
 function scopeName(scope) {
   if (scope === "all") return "Whole course";
-  if (scope === "mid") return "Weeks 1–5 (midsem topics)";
-  if (scope === "fin") return "Weeks 7–10 (after the midsem)";
+  if (scope === "mid") return "Weeks 1–5";
+  if (scope === "fin") return "Weeks 7–10";
   if (scope === "revisit") return "Revisit: questions you got wrong";
   if (scope === "new") return "Questions not tried yet";
   if (TBY[scope]) return "Week " + TBY[scope].week + ": " + TBY[scope].title;
@@ -112,28 +112,28 @@ function dash() {
   var counts = { mcq: 0, fill: 0, cmd: 0, def: 0 }; ALL.forEach(function (q) { counts[q.type]++; });
   var h = "<h1>CSM 255 end-of-semester tutor</h1>" +
     '<p class="muted">Open-Source Operating Systems · lessons for all 10 weeks of the outline, ' + ALL.length + " questions (" + counts.mcq + " MCQs, " + counts.fill + " fill-ins, " + counts.cmd + " commands, " + counts.def + " definitions) and timed mock papers.</p>";
-  h += '<div class="card"><b>The exam.</b> The final is <b>70%</b> of the course and covers the whole outline. Your midsem mixed <b>definitions, MCQs, fill-in-the-blanks and commands</b>, so every topic here drills all four. ' +
-    btn("#/guide", "Read the exam guide") + "</div>";
+  if (next) {
+    h += '<div class="card"><b>' + (tried_ ? "Next up:" : "Start here:") + '</b> Week ' + next.week + " · " + esc(next.title) + " (" + pct(mastery(topicQs(next))) + '% mastered) <div class="toolbar">' +
+      btn("#/topic/" + next.id, "Read the lesson", "primary") + btn("#/practice/" + next.id + "/all", "Practise it") + btn("#/cards/" + next.id, "Its flashcards") + "</div></div>";
+  } else {
+    h += '<div class="card"><b>Every topic is above 80%.</b> Take mock papers and clear the revisit list. ' + btn("#/mock", "Mock exam", "primary") + "</div>";
+  }
   h += '<div class="grid">' +
     statCard("Mastered", right + "<small> / " + ALL.length + "</small>", bar(right / ALL.length) + '<span class="small muted">last answer right</span>') +
     statCard("Tried", tried_ + "<small> questions</small>", '<span class="small muted">accuracy ' + pct(acc) + "%</span>") +
     statCard("Revisit list", ALL.filter(isWrong).length + "<small> to fix</small>", btn("#/practice/revisit/all", "Revisit now")) +
     statCard("Mock exams", S.mocks.length + "<small> taken</small>", '<span class="small muted">' + (S.mocks.length ? "best " + best + "%" : "none yet") + "</span>") +
     "</div>";
-  if (next) {
-    h += '<div class="card"><b>Next up:</b> Week ' + next.week + " · " + esc(next.title) + " (" + pct(mastery(topicQs(next))) + '% mastered) <div class="toolbar">' +
-      btn("#/topic/" + next.id, "Read the lesson", "primary") + btn("#/practice/" + next.id + "/all", "Practise it") + btn("#/cards/" + next.id, "Its flashcards") + "</div></div>";
-  } else {
-    h += '<div class="card"><b>Every topic is above 80%.</b> Take mock papers and clear the revisit list. ' + btn("#/mock", "Mock exam", "primary") + "</div>";
-  }
+  h += '<div class="card"><b>The exam.</b> The final is <b>70%</b> of the course and covers the whole outline. It can ask for <b>definitions, MCQs, fill-in-the-blanks and commands</b>, so every topic here drills all four. ' +
+    btn("#/guide", "Read the exam guide") + "</div>";
   h += "<h2>Topics</h2><div class=\"grid\">";
   TOPICS.forEach(function (t) {
     var qs = topicQs(t), m = mastery(qs);
-    h += '<a class="card tcard" href="#/topic/' + t.id + '"><span class="wk">Week ' + t.week + (t.week >= 7 ? " · after midsem" : "") + '</span><span class="tt">' + esc(t.title) + "</span>" +
+    h += '<a class="card tcard" href="#/topic/' + t.id + '"><span class="wk">Week ' + t.week + '</span><span class="tt">' + esc(t.title) + "</span>" +
       bar(m) + '<span class="small muted">' + pct(m) + "% of " + qs.length + " questions</span><span>" + srcPill(t) + "</span></a>";
   });
   h += "</div>";
-  h += '<h2>Quick practice</h2><div class="toolbar">' + btn("#/practice/fin/all", "Weeks 7–10 (new material)", "primary") + btn("#/practice/mid/all", "Weeks 1–5 (midsem material)") +
+  h += '<h2>Quick practice</h2><div class="toolbar">' + btn("#/practice/mid/all", "Weeks 1–5") + btn("#/practice/fin/all", "Weeks 7–10") +
     btn("#/practice/all/def", "Definitions") + btn("#/practice/all/cmd", "Commands") + btn("#/practice/all/fill", "Fill-ins") + btn("#/practice/all/mcq", "MCQs") + btn("#/perm", "Permission lab") + "</div>";
   view(h);
   function statCard(label, big, foot) { return '<div class="card"><div class="small muted">' + label + '</div><div class="stat">' + big + "</div>" + foot + "</div>"; }
@@ -145,7 +145,7 @@ function guide() {
     "## What the exam looks like",
     "- The final exam is **70%** of CSM 255 (midsem 15%, quizzes/assignments/labs 15%), according to the course outline.",
     "- Your midsem tested **theory as well as commands**: definitions, multiple-choice questions and fill-in-the-blanks. The final's format has not been announced, so this tutor prepares all four question types.",
-    "- The final covers the **whole course**: weeks 1–5 (the midsem topics) and weeks 7–10 (storage, server administration, networking and security, scripting and virtualization).",
+    "- The final covers the **whole course**: weeks 1–5 and weeks 7–10 (storage, server administration, networking and security, scripting and virtualization).",
     "?? Weeks 5 and 7–10 are not in your notes. Those pages are built from the course outline and its textbooks, and are marked \"From the outline\". When you get the lecture slides, compare them, and add anything the lecturer stressed that is missing.",
     "## How to use this tutor",
     "- 1. **Learn:** read a topic's lesson. Bold words are the likely blanks and the keywords for definitions.",
@@ -165,8 +165,8 @@ function guide() {
     "- **Definitions:** the keywords in your answer are counted (you need about 60% of them). The model answer is always shown, and you can overrule the mark.",
     "## Suggested plan",
     "|When\tDo",
-    "|First\tWeeks 1–5 quickly (you studied them for the midsem): Practise → Weeks 1–5 mix, then fix the revisit list",
-    "|Then, one topic a session\tWeek 7 Storage → Week 8 Server admin → Week 9 Networking & security → Week 10 Scripting & VMs: lesson, flashcards, practice",
+    "|One topic a session, in order\tStart at Week 1 and take the topics in the order they are listed. For each one: lesson, flashcards, then its practice questions",
+    "|Before you move on\tGet the topic to 80% mastered. The dashboard then shows the next one",
     "|Every day\t10 minutes of definition flashcards and the Permission lab drill",
     "|Last days\tOne mock paper a day (Whole course, 60 minutes), then revisit what you missed"
   ];
