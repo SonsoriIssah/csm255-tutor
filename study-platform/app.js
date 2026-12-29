@@ -6,6 +6,8 @@
 var IX = CORE.indexQuestions(TOPICS), ALL = IX.all, QS = IX.byId;
 var TBY = {}; TOPICS.forEach(function (t) { TBY[t.id] = t; });
 var inl = CORE.inl, esc = CORE.esc;
+var DEFS = ALL.filter(function (q) { return q.type === "def"; });
+function defAsMcq(q, r) { var m = CORE.defMcq(q, DEFS, r); return { id: q.id, topic: q.topic, type: "mcq", kind: "def", q: m.q, a: m.a, wrong: m.wrong, ex: m.ex }; }
 var TYPES = { mcq: "MCQ", fill: "Fill-in", cmd: "Command", def: "Definition" };
 var TYPES_PL = { all: "All types", mcq: "MCQs", fill: "Fill-ins", cmd: "Commands", def: "Definitions" };
 var SOURCE = {
@@ -28,11 +30,6 @@ function rec(id, ok) {
   var r = S.q[id] || (S.q[id] = { n: 0, c: 0 });
   r.n++; if (ok) r.c++; r.last = ok ? 1 : 0; r.ts = Date.now(); save();
   if (typeof side === "function" && SIDE) side(ACT);
-}
-function overrule(id, ok) {
-  var r = S.q[id]; if (!r) return rec(id, ok);
-  if (r.last === 1 && !ok) r.c--; if (r.last !== 1 && ok) r.c++;
-  r.last = ok ? 1 : 0; save();
 }
 function isRight(q) { var r = S.q[q.id]; return !!(r && r.last === 1); }
 function isWrong(q) { var r = S.q[q.id]; return !!(r && r.last === 0); }
@@ -124,7 +121,7 @@ function dash() {
     statCard("Revisit list", ALL.filter(isWrong).length + "<small> to fix</small>", btn("#/practice/revisit/all", "Revisit now")) +
     statCard("Mock exams", S.mocks.length + "<small> taken</small>", '<span class="small muted">' + (S.mocks.length ? "best " + best + "%" : "none yet") + "</span>") +
     "</div>";
-  h += '<div class="card"><b>The exam.</b> The final is <b>70%</b> of the course and covers the whole outline. It can ask for <b>definitions, MCQs, fill-in-the-blanks and commands</b>, so every topic here drills all four. ' +
+  h += '<div class="card"><b>The exam.</b> The final is <b>70%</b> of the course and covers the whole outline. It can ask <b>MCQs (including definitions), fill-in-the-blanks and commands</b>, so every topic here drills all of them. ' +
     btn("#/guide", "Read the exam guide") + "</div>";
   h += "<h2>Topics</h2><div class=\"grid\">";
   TOPICS.forEach(function (t) {
@@ -144,25 +141,25 @@ function guide() {
   var lines = [
     "## What the exam looks like",
     "- The final exam is **70%** of CSM 255 (midsem 15%, quizzes/assignments/labs 15%), according to the course outline.",
-    "- Your midsem tested **theory as well as commands**: definitions, multiple-choice questions and fill-in-the-blanks. The final's format has not been announced, so this tutor prepares all four question types.",
+    "- Your midsem tested **theory as well as commands**: multiple-choice questions (definitions included) and fill-in-the-blanks. You are not asked to write definitions out, so this tutor asks them as multiple choice. The final's format has not been announced.",
     "- The final covers the **whole course**: weeks 1–5 and weeks 7–10 (storage, server administration, networking and security, scripting and virtualization).",
     "?? Weeks 5 and 7–10 are not in your notes. Those pages are built from the course outline and its textbooks, and are marked \"From the outline\". When you get the lecture slides, compare them, and add anything the lecturer stressed that is missing.",
     "## How to use this tutor",
     "- 1. **Learn:** read a topic's lesson. Bold words are the likely blanks and the keywords for definitions.",
     "- 2. **Practise:** answer the topic's questions. Every MCQ explains why each wrong option is wrong.",
-    "- 3. **Definitions:** go through the flashcards until every card is known, then write them out in Practice → Definitions, which checks your keywords.",
+    "- 3. **Definitions:** go through the flashcards until every card is known, then test yourself in Practice → Definitions. They are multiple choice, as in the exam: pick the right definition for a term, or the right term for a definition.",
     "- 4. **Revisit:** every question you get wrong goes on the revisit list until you answer it right.",
-    "- 5. **Mock exam:** a timed paper with 20 MCQs, 10 fill-ins, 10 commands and 4 definitions (50 marks), marked when you submit.",
+    "- 5. **Mock exam:** a timed paper with 20 MCQs, 10 fill-ins, 10 commands and 10 definition MCQs (50 marks), marked when you submit.",
     "## Tips for each question type",
     "|Type\tWhat the marker wants\tHow to practise",
-    "|Definition\tThe key words. Example: kernel = **core** of the OS that **manages resources** and **mediates access** to hardware\tSay it from the flashcard, then write it",
+    "|Definition\tThe option that matches the term exactly. The wrong options are real definitions of nearby terms (shell vs terminal, process vs program)\tFlashcards first, then the definition MCQs",
     "|MCQ\tThe one best answer. Wrong options are near-misses (`-name` vs `-iname`, `>` vs `>>`, start vs enable)\tRead every option and rule each one out with a reason",
     "|Fill-in\tThe exact term or symbol\tLearn the bold words in each lesson",
     "|Command\tExact syntax: command, then options, then arguments, with spaces; `sudo` for admin tasks\tType the command; don't just read it",
     "## How this tutor marks you",
     "- **Fill-ins:** case, spaces and hyphens are ignored (human-readable = human readable). Spelling must be right.",
     "- **Commands:** extra spaces don't matter, and combined flags are accepted (`ls -lh` = `ls -hl` = `ls -l -h`). If a task needs root and you leave out `sudo`, it is still marked right but you get a reminder.",
-    "- **Definitions:** the keywords in your answer are counted (you need about 60% of them). The model answer is always shown, and you can overrule the mark.",
+    "- **Definitions:** asked as multiple choice. The wrong options are definitions of other terms from the same topic, so you have to know the exact differences.",
     "## Suggested plan",
     "|When\tDo",
     "|One topic a session, in order\tStart at Week 1 and take the topics in the order they are listed. For each one: lesson, flashcards, then its practice questions",
@@ -206,7 +203,7 @@ function topic(id) {
 function renderQ(q, el, done) {
   var t = TBY[q.topic], fired = false;
   function finish(ok) { if (fired) return; fired = true; rec(q.id, ok); if (done) done(ok); }
-  var head = '<div class="qhead"><span><span class="pill acc">' + TYPES[q.type] + '</span> <a href="#/topic/' + t.id + '">Week ' + t.week + " · " + esc(t.short) + "</a></span><span>" + q.id + "</span></div>";
+  var head = '<div class="qhead"><span><span class="pill acc">' + TYPES[q.kind || q.type] + '</span> <a href="#/topic/' + t.id + '">Week ' + t.week + " · " + esc(t.short) + "</a></span><span>" + q.id + "</span></div>";
   var ex = function () { return q.ex ? '<div class="explain">' + inl(q.ex) + "</div>" : ""; };
 
   if (q.type === "mcq") {
@@ -284,32 +281,8 @@ function renderQ(q, el, done) {
     return;
   }
 
-  /* definition */
-  el.innerHTML = head + '<div class="qtext">Define: <b>' + esc(q.term) + '</b></div><textarea class="def" placeholder="Write the definition as you would in the exam…" aria-label="Your definition"></textarea>' +
-    '<div class="toolbar"><button class="btn primary chk">Check my keywords</button><button class="btn reveal">Show the answer</button></div><div class="fb"></div>';
-  var ta = $("textarea", el);
-  var showD = function (reveal) {
-    if ($(".fb", el).innerHTML) return;
-    var sc = CORE.defScore(ta.value, q.keys), ok = !reveal && sc.ok;
-    var chips = q.keys.map(function (g, i) { return '<span class="kw ' + (sc.hits[i] ? "hit" : "miss") + '">' + esc(keyLabel(q, g)) + "</span>"; }).join("");
-    $(".fb", el).innerHTML = (reveal ? '<div class="feedback warn">Model answer. How did you do?</div>' :
-      '<div class="feedback ' + (ok ? "ok" : "bad") + '">' + sc.n + " of " + sc.total + " keywords (" + sc.need + " needed): " + (ok ? "counted as right." : "counted as not yet.") + "</div>") +
-      '<div class="model"><b>' + esc(q.term) + ":</b> " + inl(q.def) + '</div><div class="small">Keywords: ' + chips + "</div>" +
-      '<div class="toolbar"><span class="small muted">' + (reveal ? "Mark yourself:" : "Overrule the mark:") + '</span><button class="btn self" data-ok="1">I had it right</button><button class="btn self" data-ok="0">I didn\'t</button></div>';
-    $$(".toolbar .chk, .toolbar .reveal", el).forEach(function (b) { b.disabled = true; }); ta.readOnly = true;
-    if (!reveal) finish(ok);
-    $$(".self", el).forEach(function (b) {
-      b.addEventListener("click", function () {
-        var v = b.getAttribute("data-ok") === "1";
-        if (!fired) finish(v); else overrule(q.id, v);
-        $$(".self", el).forEach(function (x) { x.classList.toggle("on", x === b); });
-        if (el._rescore) el._rescore(v);
-      });
-    });
-  };
-  $(".chk", el).addEventListener("click", function () { if (!ta.value.trim()) { ta.focus(); return; } showD(false); });
-  $(".reveal", el).addEventListener("click", function () { showD(true); });
-  setTimeout(function () { ta.focus(); }, 0);
+  /* definition: asked as multiple choice (the exam does not ask you to write them out) */
+  renderQ(defAsMcq(q), el, done);
 }
 
 /* ---------- practice sessions ---------- */
@@ -357,7 +330,7 @@ function summary(h) {
   var n = SES.ids.length, r = SES.res.filter(Boolean).length;
   h += '<div class="card"><div class="stat">' + r + "<small> / " + n + "</small></div>" + bar(r / n) + "<p>" + (r === n ? "Perfect round." : r / n >= 0.7 ? "Good. Fix the misses below, then try another round." : "Read the lesson again for the misses below, then try another round.") + "</p>";
   var miss = SES.ids.filter(function (id, i) { return !SES.res[i]; });
-  if (miss.length) h += "<h3>Missed</h3><ul class=\"list\">" + miss.map(function (id) { var q = QS[id]; return '<li><span class="pill">' + TYPES[q.type] + '</span><span class="grow"><a href="#/q/' + id + '">' + inl(q.q || "Define: " + q.term) + "</a></span></li>"; }).join("") + "</ul>";
+  if (miss.length) h += "<h3>Missed</h3><ul class=\"list\">" + miss.map(function (id) { var q = QS[id]; return '<li><span class="pill">' + TYPES[q.type] + '</span><span class="grow"><a href="#/q/' + id + '">' + (q.type === "def" ? "Definition: <b>" + esc(q.term) + "</b>" : inl(q.q)) + "</a></span></li>"; }).join("") + "</ul>";
   h += '<div class="toolbar"><button class="btn primary" id="again">Another round</button>' + btn("#/practice/revisit/all", "Revisit list") + btn("#/", "Dashboard") + "</div></div>";
   view(h);
   $("#again").addEventListener("click", function () { var s = SES.scope, t = SES.type; SES = null; practice(s, t); });
@@ -386,13 +359,13 @@ function cards(scope) {
       return '<option value="' + s + '"' + (s === scope ? " selected" : "") + ">" + esc(scopeName(s)) + "</option>";
     }).join("") + '</select><span class="small muted">Known (twice in a row): ' + known + " / " + deck.length + "</span></div>" + bar(deck.length ? known / deck.length : 0);
   if (CARD.i >= CARD.order.length) {
-    view(h + '<div class="card flash"><div class="term">Deck finished</div><p>' + known + " of " + deck.length + ' cards known.</p><div class="toolbar"><button class="btn primary" id="restart">Go through again (weakest first)</button>' + btn("#/practice/" + scope + "/def", "Write them out") + "</div></div>");
+    view(h + '<div class="card flash"><div class="term">Deck finished</div><p>' + known + " of " + deck.length + ' cards known.</p><div class="toolbar"><button class="btn primary" id="restart">Go through again (weakest first)</button>' + btn("#/practice/" + scope + "/def", "Test yourself (multiple choice)") + "</div></div>");
     $("#restart").addEventListener("click", function () { CARD = null; cards(scope); });
     wireScope(); return;
   }
   var q = QS[CARD.order[CARD.i]], t = TBY[q.topic];
   h += '<div class="card flash"><div class="small muted">Card ' + (CARD.i + 1) + " of " + CARD.order.length + " · Week " + t.week + " · " + esc(t.short) + '</div><div class="term">' + esc(q.term) + "</div>";
-  if (!CARD.shown) h += '<p class="muted">Say the definition out loud (or write it), then check.</p><button class="btn primary" id="show">Show definition <span class="kbd">Space</span></button>';
+  if (!CARD.shown) h += '<p class="muted">Say the definition out loud, then check.</p><button class="btn primary" id="show">Show definition <span class="kbd">Space</span></button>';
   else h += '<div class="defn">' + inl(q.def) + '</div><div class="small">Keywords: ' + q.keys.map(function (g) { return '<span class="kw hit">' + esc(keyLabel(q, g)) + "</span>"; }).join("") + '</div><div class="toolbar"><button class="btn primary" id="knew">I knew it <span class="kbd">1</span></button><button class="btn" id="not">Not yet <span class="kbd">2</span></button></div>';
   h += "</div>";
   view(h); wireScope();
@@ -415,9 +388,11 @@ function cards(scope) {
 }
 
 /* ---------- mock exam ---------- */
-var MARKS = { A: 1, B: 1, C: 1, D: 2.5 };
-var SIZES = { A: 20, B: 10, C: 10, D: 4 };
-var SECT = { A: ["mcq", "Section A · Multiple choice", "1 mark each"], B: ["fill", "Section B · Fill in the blanks", "1 mark each (shared between the blanks)"], C: ["cmd", "Section C · Commands", "1 mark each"], D: ["def", "Section D · Definitions", "2.5 marks each"] };
+var MARKS = { A: 1, B: 1, C: 1, D: 1 };
+var OLD_MARKS = { A: 1, B: 1, C: 1, D: 2.5 }; /* papers taken before definitions became multiple choice */
+function pm(p) { return p.dq ? MARKS : OLD_MARKS; }
+var SIZES = { A: 20, B: 10, C: 10, D: 10 };
+var SECT = { A: ["mcq", "Section A · Multiple choice", "1 mark each"], B: ["fill", "Section B · Fill in the blanks", "1 mark each (shared between the blanks)"], C: ["cmd", "Section C · Commands", "1 mark each"], D: ["def", "Section D · Definitions", "multiple choice, 1 mark each"] };
 var TIMER = null;
 function makePaper(n, scope) {
   var r = CORE.rng(n * 7919 + (scope === "mid" ? 1 : scope === "fin" ? 2 : 0));
@@ -431,15 +406,19 @@ function makePaper(n, scope) {
   var paper = { n: n, scope: scope, A: [], B: pick("fill", SIZES.B), C: pick("cmd", SIZES.C), D: pick("def", SIZES.D), opts: {} };
   paper.A = pick("mcq", SIZES.A);
   paper.A.forEach(function (id) { var q = QS[id]; paper.opts[id] = CORE.shuffle([q.a].concat(q.wrong.map(function (w) { return w[0]; })), r); });
+  paper.dq = {};
+  paper.D.forEach(function (id) { var m = defAsMcq(QS[id], r); paper.dq[id] = { q: m.q, a: m.a, wrong: m.wrong, ex: m.ex }; paper.opts[id] = CORE.shuffle([m.a].concat(m.wrong.map(function (w) { return w[0]; })), r); });
   return paper;
 }
-function totalMarks(p) { return ["A", "B", "C", "D"].reduce(function (s, k) { return s + p[k].length * MARKS[k]; }, 0); }
+function totalMarks(p) { return ["A", "B", "C", "D"].reduce(function (s, k) { return s + p[k].length * pm(p)[k]; }, 0); }
+/* The question as asked on a paper: definitions on new papers are stored as MCQs. */
+function paperQ(p, id) { var q = QS[id]; if (q.type === "def" && p.dq && p.dq[id]) { var d = p.dq[id]; return { id: id, topic: q.topic, type: "mcq", kind: "def", q: d.q, a: d.a, wrong: d.wrong, ex: d.ex }; } return q; }
 function mock(sub, arg) {
   if (sub === "run") return mockRun();
   if (sub === "review") return mockReview(+arg);
   var set = S.mockSet;
   var h = '<div class="crumbs"><a href="#/">Dashboard</a> › Mock exam</div><h1>Mock exam</h1>' +
-    '<p>One timed paper, marked when you submit: <b>20 MCQs, 10 fill-ins, 10 commands and 4 definitions = 50 marks</b>. Questions are spread across the topics you choose. Paper N is always the same paper, so you can retake it.</p>' +
+    '<p>One timed paper, marked when you submit: <b>20 MCQs, 10 fill-ins, 10 commands and 10 definition MCQs = 50 marks</b>. Questions are spread across the topics you choose. Paper N is always the same paper, so you can retake it.</p>' +
     '<div class="flag">The real paper\'s length and mix are not announced. This layout follows your midsem\'s question types.</div>';
   if (S.mockCur) h += '<div class="card"><b>Paper ' + S.mockCur.paper.n + " is in progress</b> (" + esc(scopeName(S.mockCur.paper.scope)) + '). <div class="toolbar">' + btn("#/mock/run", "Continue it", "primary") + '<button class="btn" id="abandon">Abandon it</button></div></div>';
   h += '<div class="card"><div class="row"><label class="field">Topics<select id="mscope">' + ["all", "mid", "fin"].map(function (s) { return '<option value="' + s + '"' + (s === set.scope ? " selected" : "") + ">" + scopeName(s) + "</option>"; }).join("") + "</select></label>" +
@@ -465,9 +444,9 @@ function mockRun() {
   ["A", "B", "C", "D"].forEach(function (k) {
     h += "<h2>" + SECT[k][1] + ' <span class="small muted">(' + SECT[k][2] + ")</span></h2>";
     p[k].forEach(function (id) {
-      var q = QS[id], a = cur.ans[id]; num++;
+      var q = paperQ(p, id), a = cur.ans[id]; num++;
       h += '<div class="mq" data-id="' + id + '"><span class="num">' + num + ".</span>";
-      if (k === "A") h += inl(q.q) + p.opts[id].map(function (o, i) { return '<label class="mo"><input type="radio" name="' + id + '" value="' + i + '"' + (a === o ? " checked" : "") + "> <span>" + "ABCDE".charAt(i) + ". " + inl(o) + "</span></label>"; }).join("");
+      if (q.type === "mcq") h += inl(q.q) + p.opts[id].map(function (o, i) { return '<label class="mo"><input type="radio" name="' + id + '" value="' + i + '"' + (a === o ? " checked" : "") + "> <span>" + "ABCDE".charAt(i) + ". " + inl(o) + "</span></label>"; }).join("");
       else if (k === "B") { var parts = q.q.split(/_{3,}/); h += parts.map(function (s, i) { return inl(s) + (i < parts.length - 1 ? '<input class="blank" data-b="' + i + '" autocomplete="off" spellcheck="false" value="' + esc((a || [])[i] || "") + '">' : ""); }).join(""); }
       else if (k === "C") h += inl(q.q) + '<div class="cmdline"><span>$</span><input autocomplete="off" spellcheck="false" value="' + esc(a || "") + '"></div>';
       else h += "Define: <b>" + esc(q.term) + '</b><textarea class="def">' + esc(a || "") + "</textarea>";
@@ -477,7 +456,7 @@ function mockRun() {
   h += '<div class="toolbar"><button class="btn primary" id="submit2">Submit the paper</button>' + btn("#/mock", "Leave (answers are kept)") + "</div>";
   view(h);
   $$(".mq").forEach(function (box) {
-    var id = box.getAttribute("data-id"), q = QS[id];
+    var id = box.getAttribute("data-id"), q = paperQ(p, id);
     box.addEventListener("input", function () {
       if (q.type === "mcq") { var r = $("input:checked", box); cur.ans[id] = r ? p.opts[id][+r.value] : undefined; }
       else if (q.type === "fill") cur.ans[id] = $$("input.blank", box).map(function (x) { return x.value; });
@@ -506,7 +485,7 @@ function mockRun() {
 }
 function ALLIDS(p) { return p.A.concat(p.B, p.C, p.D); }
 function markOne(q, a) {
-  if (q.type === "mcq") return a === q.a ? 1 : 0;
+  if (q.type === "mcq") return a !== undefined && a === q.a ? 1 : 0;
   if (q.type === "fill") { var arr = a || []; return q.a.filter(function (alts, i) { return CORE.fillMatch(arr[i] || "", alts); }).length / q.a.length; }
   if (q.type === "cmd") return CORE.cmdMatch(a || "", q.a).ok ? 1 : 0;
   var sc = CORE.defScore(a || "", q.keys); return Math.round(Math.min(1, sc.n / sc.need) * 2.5 * 2) / 2 / 2.5;
@@ -517,7 +496,7 @@ function submitMock() {
   var p = cur.paper, sec = {}, score = 0, got = {};
   ["A", "B", "C", "D"].forEach(function (k) {
     sec[k] = 0;
-    p[k].forEach(function (id) { var f = markOne(QS[id], cur.ans[id]); got[id] = f; sec[k] += f * MARKS[k]; rec(id, f >= 0.999); });
+    p[k].forEach(function (id) { var f = markOne(paperQ(p, id), cur.ans[id]); got[id] = f; sec[k] += f * pm(p)[k]; rec(id, f >= 0.999); });
     sec[k] = Math.round(sec[k] * 10) / 10; score += sec[k];
   });
   score = Math.round(score * 10) / 10;
@@ -531,14 +510,14 @@ function mockReview(i) {
   var p = m.paper, num = 0;
   var h = '<div class="crumbs"><a href="#/">Dashboard</a> › <a href="#/mock">Mock exam</a> › Review</div><h1>Paper ' + p.n + ": " + m.score + " / " + m.total + " (" + m.pct + "%)</h1>" +
     '<p class="muted">' + esc(scopeName(p.scope)) + " · " + new Date(m.date).toLocaleString() + " · time used " + fmtTime(m.secs) + "</p>" + bar(m.pct / 100) +
-    '<div class="tablewrap"><table class="tbl"><tr><th>Section</th><th>Marks</th></tr>' + ["A", "B", "C", "D"].map(function (k) { return "<tr><td>" + SECT[k][1] + "</td><td>" + m.sec[k] + " / " + p[k].length * MARKS[k] + "</td></tr>"; }).join("") + "</table></div>" +
+    '<div class="tablewrap"><table class="tbl"><tr><th>Section</th><th>Marks</th></tr>' + ["A", "B", "C", "D"].map(function (k) { return "<tr><td>" + SECT[k][1] + "</td><td>" + m.sec[k] + " / " + p[k].length * pm(p)[k] + "</td></tr>"; }).join("") + "</table></div>" +
     '<div class="toolbar"><label><input type="checkbox" id="onlymiss"> Show only questions that lost marks</label>' + btn("#/practice/revisit/all", "Practise the misses") + btn("#/mock", "New paper", "primary") + "</div>";
   ["A", "B", "C", "D"].forEach(function (k) {
     h += "<h2>" + SECT[k][1] + "</h2>";
     p[k].forEach(function (id) {
-      var q = QS[id], a = m.ans[id], f = m.got[id], full = f >= 0.999; num++;
-      h += '<div class="mq' + (full ? " full" : " lost") + '"><span class="mark pill ' + (full ? "ok" : f > 0 ? "warn" : "bad") + '">' + Math.round(f * MARKS[k] * 10) / 10 + " / " + MARKS[k] + '</span><span class="num">' + num + ".</span>";
-      if (k === "A") {
+      var q = paperQ(p, id), a = m.ans[id], f = m.got[id], full = f >= 0.999, mk = pm(p)[k]; num++;
+      h += '<div class="mq' + (full ? " full" : " lost") + '"><span class="mark pill ' + (full ? "ok" : f > 0 ? "warn" : "bad") + '">' + Math.round(f * mk * 10) / 10 + " / " + mk + '</span><span class="num">' + num + ".</span>";
+      if (q.type === "mcq") {
         h += inl(q.q) + p.opts[id].map(function (o, j) {
           var cls = o === q.a ? "right" : o === a ? "wrong" : "";
           var why = q.wrong.filter(function (w) { return w[0] === o; })[0];
@@ -553,7 +532,7 @@ function mockReview(i) {
         var sc = CORE.defScore(a || "", q.keys);
         h += "Define: <b>" + esc(q.term) + '</b><div class="small">Yours: ' + (a ? esc(a) : "(empty)") + '</div><div class="model small"><b>Model:</b> ' + inl(q.def) + "<br>Keywords: " + q.keys.map(function (g, j) { return '<span class="kw ' + (sc.hits[j] ? "hit" : "miss") + '">' + esc(keyLabel(q, g)) + "</span>"; }).join("") + "</div>";
       }
-      if (q.ex && k !== "D") h += '<div class="small muted">' + inl(q.ex) + "</div>";
+      if (q.ex && q.type !== "def") h += '<div class="small muted">' + inl(q.ex) + "</div>";
       h += "</div>";
     });
   });

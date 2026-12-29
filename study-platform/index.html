@@ -29,6 +29,7 @@ function M(q, a, wrong, ex) { return { type: "mcq", q: q, a: a, wrong: wrong, ex
 function F(q, a, ex) { return { type: "fill", q: q, a: a, ex: ex }; }
 function C(q, a, ex) { return { type: "cmd", q: q, a: a, ex: ex }; }
 function D(term, def, keys) { return { type: "def", term: term, def: def, keys: keys }; }
+function X(q) { q.retired = true; return q; } /* retired: not asked any more, kept so later ids stay the same */
 </script>
 <!-- topics in course order (see PLAN.md) -->
 <script src="data/t01-intro.js"></script>

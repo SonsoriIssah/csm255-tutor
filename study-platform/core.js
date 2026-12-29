@@ -143,6 +143,7 @@ var CORE = (function () {
       [["mcq", "m"], ["fill", "f"], ["cmd", "c"], ["def", "d"]].forEach(function (p) {
         (t[p[0]] || []).forEach(function (q, i) {
           q.id = t.id + "." + p[1] + (i + 1); q.topic = t.id; q.ti = ti;
+          if (q.retired) return; /* kept in the data so later ids do not shift */
           all.push(q); byId[q.id] = q;
         });
       });
@@ -150,9 +151,40 @@ var CORE = (function () {
     return { all: all, byId: byId };
   }
 
+  /* Hide a term inside its own definition, so "which term is this?" does not give itself away. */
+  function maskTerm(def, term) {
+    var parts = String(term).split(/\s*[()\/,]\s*/).map(function (x) { return x.trim(); }).filter(function (x) { return x.length >= 2; });
+    var out = def;
+    parts.forEach(function (p) {
+      var re = new RegExp("(^|[^A-Za-z0-9])" + p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(e?s)?(?![A-Za-z0-9])", "gi");
+      out = out.replace(re, "$1___");
+    });
+    return out;
+  }
+
+  /* Turn a definition into a multiple-choice question.
+     pool: all definitions; r: random function (seeded for mock papers).
+     Distractors come from the same topic first, so they are near-misses. */
+  function defMcq(q, pool, r) {
+    r = r || Math.random;
+    var seen = {}; seen[q.term.toLowerCase()] = 1;
+    var near = shuffle(pool.filter(function (d) { return d.topic === q.topic; }), r);
+    var far = shuffle(pool.filter(function (d) { return d.topic !== q.topic; }), r);
+    var picks = near.concat(far).filter(function (d) { var k = d.term.toLowerCase(); if (seen[k]) return false; seen[k] = 1; return true; }).slice(0, 3);
+    var masked = maskTerm(q.def, q.term);
+    if (r() < 0.5) {
+      return { q: "Which term is defined as: \u201c" + masked + "\u201d?", a: q.term,
+        wrong: picks.map(function (d) { return [d.term, "**" + d.term + "** is: " + d.def]; }),
+        ex: "**" + q.term + ":** " + q.def };
+    }
+    return { q: "Which of these best defines **" + q.term + "**?", a: q.def,
+      wrong: picks.map(function (d) { return [d.def, "That is the definition of **" + d.term + "**."]; }),
+      ex: "Learn the key words of the definition, not just the general idea." };
+  }
+
   /* Count blanks (___) in a fill question. */
   function blanks(q) { return (q.match(/_{3,}/g) || []).length; }
 
-  return { esc: esc, inl: inl, md: md, plain: plain, slug: slug, normFill: normFill, fillMatch: fillMatch, canonCmd: canonCmd, cmdMatch: cmdMatch, defScore: defScore, rng: rng, shuffle: shuffle, indexQuestions: indexQuestions, blanks: blanks };
+  return { esc: esc, inl: inl, md: md, plain: plain, slug: slug, normFill: normFill, fillMatch: fillMatch, canonCmd: canonCmd, cmdMatch: cmdMatch, defScore: defScore, rng: rng, shuffle: shuffle, indexQuestions: indexQuestions, blanks: blanks, maskTerm: maskTerm, defMcq: defMcq };
 })();
 if (typeof module !== "undefined") module.exports = CORE;
